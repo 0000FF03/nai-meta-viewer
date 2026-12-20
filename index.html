@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NAI 메타 뷰어</title>
+<meta name="description" content="NovelAI로 만든 PNG를 끌어다 놓으면 프롬프트, 캐릭터 프롬프트, 네거티브, 생성 설정을 보여 주는 도구. PNG 글자 칸과 알파 채널에 숨긴 stealth 메타데이터를 모두 읽는다. 파일은 브라우저 안에서만 읽힌다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#15130f);--ink:light-dark(#1b1814,#ece6da);--mute:light-dark(#6b6358,#a39b8d);--card:light-dark(#fffdf8,#1f1c17);--line:light-dark(#d9d2c4,#3a352c);--acc:#d6452b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 22px}
+#drop{display:grid;place-items:center;min-height:38vh;border:2px dashed var(--line);border-radius:14px;background:var(--card);cursor:pointer;text-align:center;padding:24px}
+#drop.on{border-color:var(--acc)}
+#drop b{font-size:22px;display:block}
+#drop span{color:var(--mute)}
+#out{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:22px;margin-top:24px}
+@media(max-width:760px){#out{grid-template-columns:minmax(0,1fr)}}
+#out img{width:100%;border-radius:10px;display:block}
+.tag{display:inline-block;margin-top:10px;padding:3px 10px;border-radius:99px;font-size:13px;background:var(--acc);color:#fff}
+.tag.no{background:var(--mute)}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+section h2{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+pre{margin:0;white-space:pre-wrap;word-break:break-word;font:13.5px/1.55 "IBM Plex Mono",monospace}
+button{font:inherit;font-size:13px;min-height:34px;padding:4px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible,#drop:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:14px}
+dt{color:var(--mute)}dd{margin:0;font-family:"IBM Plex Mono",monospace}
+.err{color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:12px}
+.stats div{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.stats small{display:block;color:var(--mute);font-size:13px}
+.stats strong{display:block;font:600 20px/1.2 "IBM Plex Mono",monospace;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>NAI 메타 뷰어</h1>
+<p class="sub">PNG 글자 칸과 알파 채널에 숨긴 stealth 정보까지 읽어요. 파일은 이 브라우저 밖으로 나가지 않아요.</p>
+<label id="drop" tabindex="0"><div><b>PNG를 끌어다 놓거나 눌러서 고르기</b><span>붙여넣기(Ctrl+V)도 돼요</span></div><input id="f" type="file" accept="image/png,image/webp" hidden></label>
+<div id="out"></div>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s), out=$('#out'), drop=$('#drop');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MAG={stealth_pnginfo:['a',0],stealth_pngcomp:['a',1],stealth_rgbinfo:['c',0],stealth_rgbcomp:['c',1]};
+
+// PNG tEXt / iTXt / zTXt 글자 칸
+async function chunks(buf){
+  const d=new DataView(buf),u8=new Uint8Array(buf),o={};
+  if(d.getUint32(0)!==0x89504e47)return o;
+  let p=8;const td=new TextDecoder('latin1'),ud=new TextDecoder();
+  while(p+8<=u8.length){
+    const len=d.getUint32(p),type=td.decode(u8.subarray(p+4,p+8)),b=u8.subarray(p+8,p+8+len);
+    if(type==='tEXt'){const z=b.indexOf(0);o[td.decode(b.subarray(0,z))]=ud.decode(b.subarray(z+1))}
+    else if(type==='iTXt'){const z=b.indexOf(0);let q=z+3;q=b.indexOf(0,q)+1;q=b.indexOf(0,q)+1;
+      const raw=b[z+1]?await inflate(b.subarray(q),'deflate'):b.subarray(q);o[td.decode(b.subarray(0,z))]=ud.decode(raw)}
+    else if(type==='zTXt'){const z=b.indexOf(0);o[td.decode(b.subarray(0,z))]=ud.decode(await inflate(b.subarray(z+2),'deflate'))}
+    if(type==='IEND')break;p+=12+len;
+  }
+  return o;
+}
+async function inflate(bytes,fmt){return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream(fmt))).arrayBuffer())}
+
+// 알파(또는 RGB) LSB를 열 우선 순서로 읽는 stealth
+async function stealth(file){
+  const bm=await createImageBitmap(file,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+  const w=bm.width,h=bm.height,c=new OffscreenCanvas(w,h),x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(bm,0,0);const px=x.getImageData(0,0,w,h).data;
+  for(const mode of['a','c']){
+    let i=0;const total=mode==='a'?w*h:w*h*3;
+    const bit=()=>{if(i>=total)throw 0;let k;if(mode==='a'){const cx=Math.floor(i/h),cy=i%h;k=(cy*w+cx)*4+3}
+      else{const pi=Math.floor(i/3),cx=Math.floor(pi/h),cy=pi%h;k=(cy*w+cx)*4+i%3}i++;return px[k]&1};
+    const bytes=n=>{const r=new Uint8Array(n);for(let j=0;j<n;j++){let v=0;for(let k=0;k<8;k++)v=v<<1|bit();r[j]=v}return r};
+    try{
+      const magic=new TextDecoder('latin1').decode(bytes(15));
+      if(!MAG[magic]||MAG[magic][0]!==mode)continue;
+      let n=0;for(let k=0;k<32;k++)n=n*2+bit();
+      if(n<=0||n>total)continue;
+      let data=bytes(Math.floor(n/8));
+      if(MAG[magic][1])data=await inflate(data,'gzip');
+      return{magic,text:new TextDecoder().decode(data)};
+    }catch(e){}
+  }
+  return null;
+}
+
+function block(title,text){if(!text)return'';return`<section><h2>${esc(title)}<button data-c="${esc(text)}">복사</button></h2><pre>${esc(text)}</pre></section>`}
+
+async function show(file){
+  out.innerHTML='<p>읽는 중…</p>';
+  const url=URL.createObjectURL(file);
+  try{
+    const txt=await chunks(await file.arrayBuffer());
+    let src='PNG 글자 칸',st=null;
+    if(!txt.Comment){st=await stealth(file);if(st){Object.assign(txt,JSON.parse(st.text));src=st.magic}}
+    let c={};try{c=typeof txt.Comment==='string'?JSON.parse(txt.Comment):txt.Comment||{}}catch(e){}
+    const found=!!(txt.Comment||txt.parameters||txt.Description);
+    const v4=c.v4_prompt?.caption, v4n=c.v4_negative_prompt?.caption;
+    const chars=(v4?.char_captions||[]).map(x=>x.char_caption).filter(Boolean);
+    const nchars=(v4n?.char_captions||[]).map(x=>x.char_caption).filter(Boolean);
+    const sz=c.width&&`${c.width}×${c.height}`;
+    const big=[['steps',c.steps],['scale (CFG)',c.scale],['rescale',c.cfg_rescale],['크기',sz],['sampler',(c.sampler||'').replace(/^k_/,'').replace('_ancestral',' a')],['schedule',c.noise_schedule],['seed',c.seed]].filter(r=>r[1]!=null&&r[1]!=='');
+    const yn=v=>v==null?null:(v?'켬':'끔');
+    const more=[['모델',txt.Source],['Variety+',!('skip_cfg_above_sigma' in c)?null:c.skip_cfg_above_sigma==null?'끔':'켬 ('+c.skip_cfg_above_sigma+')'],['SMEA',yn(c.sm)],['SMEA DYN',yn(c.sm_dyn)],['캐릭터 위치 지정',yn(c.v4_prompt?.use_coords)],['캐릭터 수',chars.length||null],['바이브',c.reference_information_extracted_multiple?.length?c.reference_information_extracted_multiple.length+'장':null],['캐릭터 참조',c.director_reference_descriptions?.length?'있음':null],['요청 종류',c.request_type],['생성 시간',txt['Generation time']&&(+txt['Generation time']).toFixed(1)+'초']].filter(r=>r[1]!=null&&r[1]!=='');
+    const setTxt=big.concat(more).map(r=>r[0]+': '+r[1]).join('\n');
+    out.innerHTML=`<div><img src="${url}" alt="올린 그림"><span class="tag ${found?'':'no'}">${found?'읽은 곳: '+esc(src):'메타데이터 없음'}</span></div><div>${
+      found?(big.length?`<section><h2>생성 설정<button data-c="${esc(setTxt)}">복사</button></h2><div class="stats">${big.map(r=>`<div><small>${esc(r[0])}</small><strong>${esc(r[1])}</strong></div>`).join('')}</div>${more.length?`<dl>${more.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`:''}</section>`:'')+
+      block('베이스 프롬프트',v4?.base_caption||c.prompt||txt.Description||txt.parameters)+
+      chars.map((t,i)=>block(`캐릭터 ${i+1}`,t)).join('')+
+      block('네거티브',v4n?.base_caption||c.uc)+
+      nchars.map((t,i)=>block(`캐릭터 ${i+1} 네거티브`,t)).join('')+
+      block('원본 Comment 전체',txt.Comment?(typeof txt.Comment==='string'?txt.Comment:JSON.stringify(txt.Comment,null,1)):'')
+      :`<section><p class="err">이 파일에서는 정보를 찾지 못했어요.</p><p>커뮤니티에 올리면서 글자 칸이 지워졌거나, JPG·WebP로 바뀌었거나, 크기가 바뀌었을 수 있어요. 원본 보기에서 받은 PNG로 다시 해 보세요.</p></section>`}</div>`;
+  }catch(e){out.innerHTML=`<p class="err">읽다가 오류가 났어요: ${esc(e.message||e)}</p>`}
+}
+
+$('#f').addEventListener('change',e=>e.target.files[0]&&show(e.target.files[0]));
+drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#f').click()}});
+for(const t of['dragenter','dragover'])drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('on')});
+for(const t of['dragleave','drop'])drop.addEventListener(t,()=>drop.classList.remove('on'));
+drop.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];f&&show(f)});
+addEventListener('paste',e=>{const f=[...e.clipboardData.files][0];f&&show(f)});
+out.addEventListener('click',async e=>{const b=e.target.closest('button[data-c]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.c);b.textContent='복사됨'}catch(_){b.textContent='복사 안 됨'}setTimeout(()=>b.textContent='복사',1200)});
+}
+</script>
+</body>
+</html>
