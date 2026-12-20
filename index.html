@@ -161,6 +161,22 @@ async function parse(file){
   return{file,txt,c,im,src,keys,found:!!(txt.Comment||txt.parameters||txt.Description)};
 }
 
+// NAI 공식 사이트(novelai.net, 2026-12)의 UC·퀄리티 프리셋 문구. 네거티브 앞부분/프롬프트 끝부분이 같으면 그 프리셋을 쓴 것으로 본다
+const UC_V5={Heavy:'lowres, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, dithering, halftone, screentone, multiple views, logo, too many watermarks, negative space, blank page',
+  Light:'lowres, bad hands, bad anatomy, artistic error, sepia, white haze, worst quality, very displeasing, jpeg artifacts, 0::ai-generated::',
+  'Furry Focus':'{worst quality}, distracting watermark, unfinished, bad quality, {widescreen}, upscale, {sequence}, {{grandfathered content}}, blurred foreground, chromatic aberration, sketch, everyone, [sketch background], simple, [flat colors], ych (character), outline, multiple scenes, [[horror (theme)]], comic'};
+UC_V5['Human Focus']=UC_V5.Heavy+', @_@, mismatched pupils, glowing eyes, bad anatomy';
+const UC_V45={...UC_V5,Light:'lowres, artistic error, scan artifacts, worst quality, bad quality, jpeg artifacts, multiple views, very displeasing, too many watermarks, negative space, blank page'};
+const Q_V5={Standard:'very aesthetic, masterpiece, no text',Light:'very aesthetic, amazing quality, no text'};
+const startsTag=(t,p)=>t===p||t.startsWith(p+',');
+function presets(src,base,neg){
+  const v5=/V5/.test(src||''),v45=/V4\.5/.test(src||'');if(!v5&&!v45)return{};
+  const uc=Object.entries(v5?UC_V5:UC_V45).sort((a,b)=>b[1].length-a[1].length).find(([,p])=>startsTag((neg||'').trim(),p));
+  const q=Object.entries(Q_V5).find(([,s])=>(base||'').trim().replace(/,\s*$/,'').endsWith(s)&&(v5||s.includes('masterpiece')));
+  return{uc:uc?.[0],q:q?.[0]};
+}
+const pill=t=>t?`<span class="pos" style="color:var(--acc)">${esc(t)}</span>`:'';
+
 const SHOWN=new Set(['prompt','uc','steps','scale','cfg_rescale','width','height','sampler','noise_schedule','seed','sm','sm_dyn','skip_cfg_above_sigma','v4_prompt','v4_negative_prompt','request_type','reference_information_extracted_multiple','reference_strength_multiple','director_reference_descriptions','director_reference_strengths','director_reference_secondary_strengths','director_reference_information','strength','noise','signed_hash']);
 
 function render(it){
@@ -173,8 +189,9 @@ function render(it){
   const yn=v=>v==null?null:(v?'켬':'끔');
   const vib=c.reference_information_extracted_multiple, vs=c.reference_strength_multiple;
   const dref=c.director_reference_descriptions;
+  const pr=presets(txt.Source,v4?.base_caption||c.prompt||'',v4n?.base_caption||c.uc||'');
   const more=[
-    ['모델',txt.Source],['소프트웨어',txt.Software],
+    ['모델',txt.Source],['UC 프리셋',pr.uc],['퀄리티 태그',pr.q],['소프트웨어',txt.Software],
     ['요청 종류',c.request_type==='Img2ImgRequest'?'img2img':c.request_type],
     ['img2img 강도',c.request_type==='Img2ImgRequest'?c.strength:null],['img2img 노이즈',c.request_type==='Img2ImgRequest'?c.noise:null],
     ['Variety+',!('skip_cfg_above_sigma' in c)?null:c.skip_cfg_above_sigma==null?'끔':'켬 ('+fmt(c.skip_cfg_above_sigma)+')'],
@@ -194,9 +211,9 @@ function render(it){
   out.innerHTML=`<div class="side"><img src="${it.url}" alt="${esc(file.name)}" id="pic"><span class="tag ${found?'':'no'}">${found?'읽은 곳: '+esc(src):'메타데이터 없음'}</span>${it.c.request_type==='Img2ImgRequest'?'<span class="tag no">img2img</span>':''}<section class="file"><dl>${fileInfo.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></section></div><div>${
     found?(`<div class="bar" style="margin-bottom:12px"><button class="pri" data-c="${esc(all)}">프롬프트·설정 전부 복사</button>${c.seed!=null?`<button data-c="${esc(c.seed)}">seed 복사</button>`:''}</div>`+
       (big.length?`<section><h2>생성 설정<button data-c="${esc(setTxt)}">복사</button></h2><div class="stats">${big.map(r=>`<div><small>${esc(r[0])}</small><strong>${esc(r[1])}</strong></div>`).join('')}</div>${more.length?`<dl>${more.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`:''}</section>`:'')+
-      block('베이스 프롬프트',base)+
+      block('베이스 프롬프트',base,pill(pr.q&&'퀄리티 태그: '+pr.q))+
       chs.map((x,i)=>block(`캐릭터 ${i+1}`,x.char_caption,pos(x))).join('')+
-      block('네거티브',neg)+
+      block('네거티브',neg,pill(pr.uc&&'UC 프리셋: '+pr.uc))+
       nchs.map((x,i)=>block(`캐릭터 ${i+1} 네거티브`,x.char_caption)).join('')+
       (etc.length?`<section><details><summary>그 밖의 값 ${etc.length}개</summary><dl>${etc.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></details></section>`:'')+
       (txt.Comment?`<section><details><summary>원본 Comment 전체</summary><h2><span></span><button data-c="${esc(typeof txt.Comment==='string'?txt.Comment:JSON.stringify(txt.Comment))}">복사</button></h2><pre>${esc(typeof txt.Comment==='string'?(()=>{try{return JSON.stringify(JSON.parse(txt.Comment),null,1)}catch(e){return txt.Comment}})():JSON.stringify(txt.Comment,null,1))}</pre></details></section>`:''))
