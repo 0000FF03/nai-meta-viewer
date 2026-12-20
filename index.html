@@ -1,60 +1,103 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NAI 메타 뷰어</title>
 <meta name="description" content="NovelAI로 만든 PNG를 끌어다 놓으면 프롬프트, 캐릭터 프롬프트, 네거티브, 생성 설정을 보여 주는 도구. PNG 글자 칸과 알파 채널에 숨긴 stealth 메타데이터를 모두 읽는다. 파일은 브라우저 안에서만 읽힌다.">
+<meta name="claude:search" content="NovelAI로 만든 PNG를 끌어다 놓으면 프롬프트, 캐릭터 프롬프트, 네거티브, 생성 설정을 보여 주는 도구. PNG 글자 칸과 알파 채널에 숨긴 stealth 메타데이터를 모두 읽는다. 파일은 브라우저 안에서만 읽힌다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>try{const t=localStorage.getItem('nmv.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#15130f);--ink:light-dark(#1b1814,#ece6da);--mute:light-dark(#6b6358,#a39b8d);--card:light-dark(#fffdf8,#1f1c17);--line:light-dark(#d9d2c4,#3a352c);--acc:#d6452b}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{--bg:#111214;--bg2:#17181b;--card:#1c1d21;--ink:#e8e6e1;--mute:#9a978f;--line:#2e3036;--acc:#ff7a4d;--w:#7fc8ff;--wn:#ff8f8f;--ok:#7ed6a1;color-scheme:dark}
+:root[data-theme=light]{--bg:#f4f1ea;--bg2:#ece7dc;--card:#fffdf8;--ink:#1b1814;--mute:#6b6358;--line:#d9d2c4;--acc:#c8401f;--w:#1d6fb8;--wn:#b8332b;--ok:#2a7a4b;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
-main{max-width:1100px;margin:0 auto;padding:28px 16px 60px}
-h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px}
-.sub{color:var(--mute);margin:0 0 22px}
-#drop{display:grid;place-items:center;min-height:38vh;border:2px dashed var(--line);border-radius:14px;background:var(--card);cursor:pointer;text-align:center;padding:24px}
-#drop.on{border-color:var(--acc)}
-#drop b{font-size:22px;display:block}
-#drop span{color:var(--mute)}
-#out{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:22px;margin-top:24px}
-@media(max-width:760px){#out{grid-template-columns:minmax(0,1fr)}}
-#out img{width:100%;border-radius:10px;display:block}
-.tag{display:inline-block;margin-top:10px;padding:3px 10px;border-radius:99px;font-size:13px;background:var(--acc);color:#fff}
-.tag.no{background:var(--mute)}
-section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
-section h2{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-pre{margin:0;white-space:pre-wrap;word-break:break-word;font:13.5px/1.55 "IBM Plex Mono",monospace}
-button{font:inherit;font-size:13px;min-height:34px;padding:4px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
-button:focus-visible,#drop:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:14px}
-dt{color:var(--mute)}dd{margin:0;font-family:"IBM Plex Mono",monospace}
-.err{color:var(--acc)}
-.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:12px}
-.stats div{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
-.stats small{display:block;color:var(--mute);font-size:13px}
-.stats strong{display:block;font:600 20px/1.2 "IBM Plex Mono",monospace;overflow-wrap:anywhere}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:22px 16px 70px}
+header{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0}
+.sub{color:var(--mute);margin:4px 0 0;font-size:14px}
+.bar{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;font-size:13px;min-height:34px;padding:4px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#111}
+button:focus-visible,#drop:focus-visible,.thumb:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#drop{display:grid;place-items:center;min-height:30vh;border:2px dashed var(--line);border-radius:14px;background:var(--bg2);cursor:pointer;text-align:center;padding:24px}
+#drop b{font-size:20px;display:block}
+#drop span{color:var(--mute);font-size:14px}
+body.has #drop{min-height:0;padding:12px}
+body.has #drop b{font-size:15px;display:inline}
+body.has #drop span{display:none}
+#veil{position:fixed;inset:0;background:rgba(0,0,0,.55);border:3px dashed var(--acc);display:none;place-items:center;z-index:9;font-size:24px;font-weight:700;color:#fff;pointer-events:none}
+body.drag #veil{display:grid}
+#strip{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px}
+#strip:empty{display:none}
+.thumb{flex:0 0 auto;width:64px;height:64px;border-radius:8px;border:2px solid transparent;background:var(--card) center/cover;cursor:pointer;position:relative;padding:0}
+.thumb.on{border-color:var(--acc)}
+.thumb i{position:absolute;right:3px;bottom:3px;width:9px;height:9px;border-radius:50%;background:var(--ok)}
+.thumb i.no{background:var(--mute)}
+#out{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:20px;margin-top:14px}
+@media(max-width:800px){#out{grid-template-columns:minmax(0,1fr)}}
+.side{position:sticky;top:12px;align-self:start}
+@media(max-width:800px){.side{position:static}}
+.side img{width:100%;border-radius:10px;display:block;background:repeating-conic-gradient(#2a2a2a 0 25%,#222 0 50%) 0 0/16px 16px;cursor:zoom-in}
+.tag{display:inline-block;margin:10px 6px 0 0;padding:3px 10px;border-radius:99px;font-size:12.5px;background:var(--acc);color:#111}
+.tag.no{background:var(--line);color:var(--ink)}
+.file{margin-top:12px;font-size:13px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+section h2{font-size:14px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+section h2 small{color:var(--mute);font-weight:400;font-size:12.5px;margin-left:6px}
+pre{margin:0;white-space:pre-wrap;word-break:break-word;font:13.5px/1.6 "IBM Plex Mono",monospace}
+pre .w{color:var(--w)}pre .wn{color:var(--wn)}pre .a{color:var(--acc)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:13.5px}
+dt{color:var(--mute)}dd{margin:0;font-family:"IBM Plex Mono",monospace;overflow-wrap:anywhere}
+.err{color:var(--wn)}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:10px}
+.stats div{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--bg2)}
+.stats small{display:block;color:var(--mute);font-size:12.5px}
+.stats strong{display:block;font:600 19px/1.25 "IBM Plex Mono",monospace;overflow-wrap:anywhere}
+details summary{cursor:pointer;color:var(--mute);font-size:13.5px}
+details[open] summary{margin-bottom:8px}
+.pos{display:inline-block;font:12px "IBM Plex Mono",monospace;color:var(--mute);margin-left:6px}
+#big{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;place-items:center;z-index:10;cursor:zoom-out}
+#big.on{display:grid}#big img{max-width:96vw;max-height:96vh}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:99px;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+kbd{font:12px "IBM Plex Mono",monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px}
 </style>
 </head>
 <body>
+<div id="veil">여기에 놓기</div>
+<div id="big"><img alt="크게 보기"></div>
+<div class="toast" id="toast"></div>
 <main>
-<h1>NAI 메타 뷰어</h1>
-<p class="sub">PNG 글자 칸과 알파 채널에 숨긴 stealth 정보까지 읽어요. 파일은 이 브라우저 밖으로 나가지 않아요.</p>
-<label id="drop" tabindex="0"><div><b>PNG를 끌어다 놓거나 눌러서 고르기</b><span>붙여넣기(Ctrl+V)도 돼요</span></div><input id="f" type="file" accept="image/png,image/webp" hidden></label>
+<header>
+ <div><h1>NAI 메타 뷰어</h1><p class="sub">PNG 글자 칸과 알파 채널 stealth 정보까지 읽어요. 파일은 이 브라우저 밖으로 나가지 않아요.</p></div>
+ <div class="bar"><button id="clear" hidden>모두 지우기</button><button id="theme" aria-label="밝은/어두운 화면 바꾸기">밝게</button></div>
+</header>
+<label id="drop" tabindex="0"><div><b>그림을 끌어다 놓거나 눌러서 고르기</b><span>여러 장 한꺼번에, 붙여넣기(<kbd>Ctrl</kbd>+<kbd>V</kbd>)도 돼요 · 화면 어디에 놓아도 돼요</span></div><input id="f" type="file" accept="image/png,image/webp" multiple hidden></label>
+<div id="strip" aria-label="올린 그림"></div>
 <div id="out"></div>
 </main>
 <script>
 {
-const $=s=>document.querySelector(s), out=$('#out'), drop=$('#drop');
+const $=s=>document.querySelector(s), out=$('#out'), drop=$('#drop'), strip=$('#strip');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MAG={stealth_pnginfo:['a',0],stealth_pngcomp:['a',1],stealth_rgbinfo:['c',0],stealth_rgbcomp:['c',1]};
+const items=[];let cur=-1;
+
+// 테마
+const setTheme=t=>{document.documentElement.dataset.theme=t;$('#theme').textContent=t==='dark'?'밝게':'어둡게';try{localStorage.setItem('nmv.theme',t)}catch(e){}};
+setTheme(document.documentElement.dataset.theme||'dark');
+$('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1300)};
 
 // PNG tEXt / iTXt / zTXt 글자 칸
 async function chunks(buf){
   const d=new DataView(buf),u8=new Uint8Array(buf),o={};
-  if(d.getUint32(0)!==0x89504e47)return o;
+  if(u8.length<8||d.getUint32(0)!==0x89504e47)return o;
   let p=8;const td=new TextDecoder('latin1'),ud=new TextDecoder();
   while(p+8<=u8.length){
     const len=d.getUint32(p),type=td.decode(u8.subarray(p+4,p+8)),b=u8.subarray(p+8,p+8+len);
@@ -68,11 +111,13 @@ async function chunks(buf){
 }
 async function inflate(bytes,fmt){return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream(fmt))).arrayBuffer())}
 
-// 알파(또는 RGB) LSB를 열 우선 순서로 읽는 stealth
+// 알파(또는 RGB) LSB를 열 우선 순서로 읽는 stealth. 알파가 있는지도 같이 알려 준다
 async function stealth(file){
   const bm=await createImageBitmap(file,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
   const w=bm.width,h=bm.height,c=new OffscreenCanvas(w,h),x=c.getContext('2d',{willReadFrequently:true});
   x.drawImage(bm,0,0);const px=x.getImageData(0,0,w,h).data;
+  let alpha=false;for(let k=3;k<px.length;k+=4)if(px[k]!==255){alpha=true;break}
+  const res={w,h,alpha,st:null};
   for(const mode of['a','c']){
     let i=0;const total=mode==='a'?w*h:w*h*3;
     const bit=()=>{if(i>=total)throw 0;let k;if(mode==='a'){const cx=Math.floor(i/h),cy=i%h;k=(cy*w+cx)*4+3}
@@ -85,49 +130,121 @@ async function stealth(file){
       if(n<=0||n>total)continue;
       let data=bytes(Math.floor(n/8));
       if(MAG[magic][1])data=await inflate(data,'gzip');
-      return{magic,text:new TextDecoder().decode(data)};
+      res.st={magic,text:new TextDecoder().decode(data)};break;
     }catch(e){}
   }
-  return null;
+  return res;
 }
 
-function block(title,text){if(!text)return'';return`<section><h2>${esc(title)}<button data-c="${esc(text)}">복사</button></h2><pre>${esc(text)}</pre></section>`}
+// 프롬프트 강조: 가중치(1.2:: … ::), 괄호, artist:
+function hl(t){
+  return esc(t)
+    .replace(/(-\d+(?:\.\d+)?::)/g,'<span class="wn">$1</span>')
+    .replace(/(^|[^\d.-])(\d+(?:\.\d+)?::)/g,'$1<span class="w">$2</span>')
+    .replace(/(^|[^>])(::)(?!<\/span>)/g,'$1<span class="w">$2</span>')
+    .replace(/([{}\[\]]+)/g,'<span class="w">$1</span>')
+    .replace(/(artist:)/g,'<span class="a">$1</span>');
+}
+const tagCount=t=>t.split(',').map(s=>s.trim()).filter(Boolean).length;
+function block(title,text,extra=''){if(!text)return'';return`<section><h2><span>${esc(title)}<small>태그 ${tagCount(text)}개 · ${text.length}자</small>${extra}</span><button data-c="${esc(text)}">복사</button></h2><pre>${hl(text)}</pre></section>`}
+const kb=n=>n>1048576?(n/1048576).toFixed(2)+' MB':(n/1024).toFixed(0)+' KB';
+const fmt=v=>typeof v==='number'?(Number.isInteger(v)?v:+v.toFixed(4)):Array.isArray(v)?v.map(fmt).join(', '):typeof v==='object'&&v?JSON.stringify(v):String(v);
 
-async function show(file){
+async function parse(file){
+  const txt=await chunks(await file.arrayBuffer());
+  const im=await stealth(file);
+  const keys=Object.keys(txt);
+  let src=txt.Comment?'PNG 글자 칸':null;
+  if(!txt.Comment&&im.st){try{Object.assign(txt,JSON.parse(im.st.text));src='알파 채널 ('+im.st.magic+')'}catch(e){}}
+  else if(txt.Comment&&im.st)src+=' + 알파 채널';
+  let c={};try{c=typeof txt.Comment==='string'?JSON.parse(txt.Comment):txt.Comment||{}}catch(e){}
+  return{file,txt,c,im,src,keys,found:!!(txt.Comment||txt.parameters||txt.Description)};
+}
+
+const SHOWN=new Set(['prompt','uc','steps','scale','cfg_rescale','width','height','sampler','noise_schedule','seed','sm','sm_dyn','skip_cfg_above_sigma','v4_prompt','v4_negative_prompt','request_type','reference_information_extracted_multiple','reference_strength_multiple','director_reference_descriptions','director_reference_strengths','director_reference_secondary_strengths','director_reference_information','strength','noise','signed_hash']);
+
+function render(it){
+  const {file,txt,c,im,src,found,keys=[]}=it;
+  const v4=c.v4_prompt?.caption, v4n=c.v4_negative_prompt?.caption;
+  const chs=v4?.char_captions||[], nchs=v4n?.char_captions||[];
+  const useXY=c.v4_prompt?.use_coords;
+  const sz=c.width&&`${c.width}×${c.height}`;
+  const big=[['steps',c.steps],['CFG',c.scale],['rescale',c.cfg_rescale],['크기',sz],['sampler',(c.sampler||'').replace(/^k_/,'').replace('_ancestral',' a')],['schedule',c.noise_schedule],['seed',c.seed]].filter(r=>r[1]!=null&&r[1]!=='');
+  const yn=v=>v==null?null:(v?'켬':'끔');
+  const vib=c.reference_information_extracted_multiple, vs=c.reference_strength_multiple;
+  const dref=c.director_reference_descriptions;
+  const more=[
+    ['모델',txt.Source],['소프트웨어',txt.Software],
+    ['요청 종류',c.request_type==='Img2ImgRequest'?'img2img':c.request_type],
+    ['img2img 강도',c.request_type==='Img2ImgRequest'?c.strength:null],['img2img 노이즈',c.request_type==='Img2ImgRequest'?c.noise:null],
+    ['Variety+',!('skip_cfg_above_sigma' in c)?null:c.skip_cfg_above_sigma==null?'끔':'켬 ('+fmt(c.skip_cfg_above_sigma)+')'],
+    ['SMEA',yn(c.sm)],['SMEA DYN',yn(c.sm_dyn)],
+    ['캐릭터 수',chs.length||null],['캐릭터 위치 지정',yn(useXY)],
+    ['바이브',vib?.length?vib.length+'장 (정보 '+fmt(vib)+(vs?' · 강도 '+fmt(vs):'')+')':null],
+    ['캐릭터 참조',dref?.length?dref.length+'장'+(c.director_reference_strengths?' · 강도 '+fmt(c.director_reference_strengths):'')+(c.director_reference_secondary_strengths?' · 보조 '+fmt(c.director_reference_secondary_strengths):''):null],
+    ['생성 시간',txt['Generation time']&&(+txt['Generation time']).toFixed(1)+'초'],
+  ].filter(r=>r[1]!=null&&r[1]!=='');
+  const etc=Object.keys(c).filter(k=>!SHOWN.has(k)&&c[k]!=null&&c[k]!==''&&!(Array.isArray(c[k])&&!c[k].length)).map(k=>[k,fmt(c[k])]);
+  const setTxt=big.concat(more).map(r=>r[0]+': '+r[1]).join('\n');
+  const base=v4?.base_caption||c.prompt||txt.Description||txt.parameters||'';
+  const neg=v4n?.base_caption||c.uc||'';
+  const all=[base&&'[베이스]\n'+base,...chs.map((x,i)=>x.char_caption&&`[캐릭터 ${i+1}]\n`+x.char_caption),neg&&'[네거티브]\n'+neg,...nchs.map((x,i)=>x.char_caption&&`[캐릭터 ${i+1} 네거티브]\n`+x.char_caption),setTxt&&'[설정]\n'+setTxt].filter(Boolean).join('\n\n');
+  const pos=x=>useXY&&x.centers?.[0]?`<span class="pos">위치 ${fmt(x.centers[0].x)}, ${fmt(x.centers[0].y)}</span>`:'';
+  const fileInfo=[['파일',file.name],['형식',file.type||'?'],['용량',kb(file.size)],['실제 픽셀',im.w+'×'+im.h],['투명도(알파)',im.alpha?'있음':'없음'],['PNG 글자 칸',keys.join(', ')||'없음']];
+  out.innerHTML=`<div class="side"><img src="${it.url}" alt="${esc(file.name)}" id="pic"><span class="tag ${found?'':'no'}">${found?'읽은 곳: '+esc(src):'메타데이터 없음'}</span>${it.c.request_type==='Img2ImgRequest'?'<span class="tag no">img2img</span>':''}<section class="file"><dl>${fileInfo.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></section></div><div>${
+    found?(`<div class="bar" style="margin-bottom:12px"><button class="pri" data-c="${esc(all)}">프롬프트·설정 전부 복사</button>${c.seed!=null?`<button data-c="${esc(c.seed)}">seed 복사</button>`:''}</div>`+
+      (big.length?`<section><h2>생성 설정<button data-c="${esc(setTxt)}">복사</button></h2><div class="stats">${big.map(r=>`<div><small>${esc(r[0])}</small><strong>${esc(r[1])}</strong></div>`).join('')}</div>${more.length?`<dl>${more.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`:''}</section>`:'')+
+      block('베이스 프롬프트',base)+
+      chs.map((x,i)=>block(`캐릭터 ${i+1}`,x.char_caption,pos(x))).join('')+
+      block('네거티브',neg)+
+      nchs.map((x,i)=>block(`캐릭터 ${i+1} 네거티브`,x.char_caption)).join('')+
+      (etc.length?`<section><details><summary>그 밖의 값 ${etc.length}개</summary><dl>${etc.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></details></section>`:'')+
+      (txt.Comment?`<section><details><summary>원본 Comment 전체</summary><h2><span></span><button data-c="${esc(typeof txt.Comment==='string'?txt.Comment:JSON.stringify(txt.Comment))}">복사</button></h2><pre>${esc(typeof txt.Comment==='string'?(()=>{try{return JSON.stringify(JSON.parse(txt.Comment),null,1)}catch(e){return txt.Comment}})():JSON.stringify(txt.Comment,null,1))}</pre></details></section>`:''))
+    :`<section><p class="err">이 파일에서는 정보를 찾지 못했어요.</p><p>커뮤니티에 올리면서 글자 칸이 지워졌거나, JPG나 손실 WebP로 바뀌었거나, 크기가 바뀌었을 수 있어요. ${im.alpha?'':'이 그림에는 투명도 정보가 없어서 stealth 정보도 남아 있지 않아요. '}원본 보기에서 받은 PNG로 다시 해 보세요.</p></section>`}</div>`;
+}
+
+function select(i){
+  cur=i;[...strip.children].forEach((b,j)=>{b.classList.toggle('on',j===i);b.setAttribute('aria-pressed',j===i)});
+  render(items[i]);
+}
+// 여러 번 연달아 넣어도 차례대로 읽게 줄 세운다
+let queue=Promise.resolve();
+function add(files){files=[...files];queue=queue.then(()=>addNow(files));}
+async function addNow(files){
+  files=files.filter(f=>/^image\//.test(f.type)||/\.(png|webp)$/i.test(f.name));
+  if(!files.length)return;
+  document.body.classList.add('has');$('#clear').hidden=false;
   out.innerHTML='<p>읽는 중…</p>';
-  const url=URL.createObjectURL(file);
-  try{
-    const txt=await chunks(await file.arrayBuffer());
-    let src='PNG 글자 칸',st=null;
-    if(!txt.Comment){st=await stealth(file);if(st){Object.assign(txt,JSON.parse(st.text));src=st.magic}}
-    let c={};try{c=typeof txt.Comment==='string'?JSON.parse(txt.Comment):txt.Comment||{}}catch(e){}
-    const found=!!(txt.Comment||txt.parameters||txt.Description);
-    const v4=c.v4_prompt?.caption, v4n=c.v4_negative_prompt?.caption;
-    const chars=(v4?.char_captions||[]).map(x=>x.char_caption).filter(Boolean);
-    const nchars=(v4n?.char_captions||[]).map(x=>x.char_caption).filter(Boolean);
-    const sz=c.width&&`${c.width}×${c.height}`;
-    const big=[['steps',c.steps],['scale (CFG)',c.scale],['rescale',c.cfg_rescale],['크기',sz],['sampler',(c.sampler||'').replace(/^k_/,'').replace('_ancestral',' a')],['schedule',c.noise_schedule],['seed',c.seed]].filter(r=>r[1]!=null&&r[1]!=='');
-    const yn=v=>v==null?null:(v?'켬':'끔');
-    const more=[['모델',txt.Source],['Variety+',!('skip_cfg_above_sigma' in c)?null:c.skip_cfg_above_sigma==null?'끔':'켬 ('+c.skip_cfg_above_sigma+')'],['SMEA',yn(c.sm)],['SMEA DYN',yn(c.sm_dyn)],['캐릭터 위치 지정',yn(c.v4_prompt?.use_coords)],['캐릭터 수',chars.length||null],['바이브',c.reference_information_extracted_multiple?.length?c.reference_information_extracted_multiple.length+'장':null],['캐릭터 참조',c.director_reference_descriptions?.length?'있음':null],['요청 종류',c.request_type],['생성 시간',txt['Generation time']&&(+txt['Generation time']).toFixed(1)+'초']].filter(r=>r[1]!=null&&r[1]!=='');
-    const setTxt=big.concat(more).map(r=>r[0]+': '+r[1]).join('\n');
-    out.innerHTML=`<div><img src="${url}" alt="올린 그림"><span class="tag ${found?'':'no'}">${found?'읽은 곳: '+esc(src):'메타데이터 없음'}</span></div><div>${
-      found?(big.length?`<section><h2>생성 설정<button data-c="${esc(setTxt)}">복사</button></h2><div class="stats">${big.map(r=>`<div><small>${esc(r[0])}</small><strong>${esc(r[1])}</strong></div>`).join('')}</div>${more.length?`<dl>${more.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`:''}</section>`:'')+
-      block('베이스 프롬프트',v4?.base_caption||c.prompt||txt.Description||txt.parameters)+
-      chars.map((t,i)=>block(`캐릭터 ${i+1}`,t)).join('')+
-      block('네거티브',v4n?.base_caption||c.uc)+
-      nchars.map((t,i)=>block(`캐릭터 ${i+1} 네거티브`,t)).join('')+
-      block('원본 Comment 전체',txt.Comment?(typeof txt.Comment==='string'?txt.Comment:JSON.stringify(txt.Comment,null,1)):'')
-      :`<section><p class="err">이 파일에서는 정보를 찾지 못했어요.</p><p>커뮤니티에 올리면서 글자 칸이 지워졌거나, JPG·WebP로 바뀌었거나, 크기가 바뀌었을 수 있어요. 원본 보기에서 받은 PNG로 다시 해 보세요.</p></section>`}</div>`;
-  }catch(e){out.innerHTML=`<p class="err">읽다가 오류가 났어요: ${esc(e.message||e)}</p>`}
+  for(const f of files){
+    let it;try{it=await parse(f)}catch(e){it={file:f,txt:{},c:{},im:{w:'?',h:'?',alpha:false},src:'',found:false,err:e}}
+    it.url=URL.createObjectURL(f);items.push(it);
+    const b=document.createElement('button');b.className='thumb';b.style.backgroundImage=`url("${it.url}")`;b.title=f.name;
+    b.innerHTML=`<i class="${it.found?'':'no'}"></i>`;const idx=items.length-1;b.onclick=()=>select(idx);strip.append(b);
+  }
+  select(items.length-files.length);
 }
 
-$('#f').addEventListener('change',e=>e.target.files[0]&&show(e.target.files[0]));
+$('#f').addEventListener('change',e=>{add(e.target.files);e.target.value=''});
 drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#f').click()}});
-for(const t of['dragenter','dragover'])drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('on')});
-for(const t of['dragleave','drop'])drop.addEventListener(t,()=>drop.classList.remove('on'));
-drop.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];f&&show(f)});
-addEventListener('paste',e=>{const f=[...e.clipboardData.files][0];f&&show(f)});
-out.addEventListener('click',async e=>{const b=e.target.closest('button[data-c]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.c);b.textContent='복사됨'}catch(_){b.textContent='복사 안 됨'}setTimeout(()=>b.textContent='복사',1200)});
+let dc=0;
+addEventListener('dragenter',e=>{e.preventDefault();dc++;document.body.classList.add('drag')});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('dragleave',()=>{if(--dc<=0){dc=0;document.body.classList.remove('drag')}});
+addEventListener('drop',e=>{e.preventDefault();dc=0;document.body.classList.remove('drag');add(e.dataTransfer.files)});
+addEventListener('paste',e=>add(e.clipboardData.files));
+addEventListener('keydown',e=>{
+  if(e.key==='Escape')$('#big').classList.remove('on');
+  if(!items.length||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if(e.key==='ArrowRight'&&cur<items.length-1)select(cur+1);
+  if(e.key==='ArrowLeft'&&cur>0)select(cur-1);
+});
+$('#clear').onclick=()=>{items.forEach(it=>URL.revokeObjectURL(it.url));items.length=0;cur=-1;strip.innerHTML='';out.innerHTML='';document.body.classList.remove('has');$('#clear').hidden=true};
+out.addEventListener('click',async e=>{
+  if(e.target.id==='pic'){$('#big img').src=e.target.src;$('#big').classList.add('on');return}
+  const b=e.target.closest('button[data-c]');if(!b)return;
+  try{await navigator.clipboard.writeText(b.dataset.c);toast('복사했어요')}catch(_){toast('복사하지 못했어요')}
+});
+$('#big').onclick=()=>$('#big').classList.remove('on');
 }
 </script>
 </body>
